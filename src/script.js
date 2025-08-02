@@ -6,16 +6,28 @@ import fragmentShader from './shaders/fragment.glsl';
 import fboVertexShader from './shaders/fbo.vertex.glsl';
 import fboFragmentShader from './shaders/fbo.fragment.glsl';
 
-import texture from '../static/test.jpg';
+import t1 from '../static/logo.png';
+import t2 from '../static/super.png';
+import GUI from 'lil-gui';
 
 function lerp(a, b, n) {
   return (1-n) * a + n *b
 }
 
+const loadImage = path => {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+
+    img.src = path;
+
+    img.onload = () => resolve(img);
+    img.onerror = (err) => reject(err);
+  })
+}
 export default class World {
 
   constructor(options) {
-    this.size = 32;
+    this.size = 124;
     this.number = this.size * this.size;
     this.canvas = options.canvas;
     this.scene = new THREE.Scene();
@@ -25,6 +37,7 @@ export default class World {
 
     this.renderer = new THREE.WebGLRenderer({ alpha: true });
     this.renderer.setSize(this.width, this.height);
+    this.renderer.setClearColor(0x222222, 1);
     this.canvas.appendChild(this.renderer.domElement);
 
     this.camera = new THREE.PerspectiveCamera(70, this.width/this.height, 0.001, 10);
@@ -33,12 +46,90 @@ export default class World {
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
 
     this.time = 0;
+    this.setupDebugger();
+    Promise.all(
+      [this.getPixelDataFromImage(t1), this.getPixelDataFromImage(t2)]
+    ).then((data) => {
+      this.textureOne = data[0];
+      this.textureTwo = data[1];
 
-    this.setupFbo();
-    this.setupRaycast();
-    this.addObject();
-    this.setResize();
-    this.render();
+      this.setupFbo();  
+      this.setupRaycast();
+      this.addObject();
+      this.setResize();
+      this.render();
+    });
+  }
+
+  setupDebugger() {
+    this.settings = {
+      progress: 0
+    }
+
+    this.gui = new GUI();
+    this.gui.add(this.settings, 'progress', 0, 1, 0.01).onChange(v => {
+      this.fboMaterial.uniforms.uProgress.value = v
+    })
+  }
+
+  async getPixelDataFromImage(url) {
+    let img = await loadImage(url);
+
+    let width = 200;
+
+    let canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = width;
+    let ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0,0, width, width);
+    let imgData = ctx.getImageData(0,0, width, width).data;
+    let pixels = [];
+
+    for(let i = 0; i < imgData.length; i+=4) {
+      let x = (i/4) % width;
+      let y = Math.floor((i/4) /width);
+      
+      if(imgData[i] < 5) {
+        pixels.push({
+          x: x / width - 0.5,
+          y: 0.5 - y / width
+        })
+      }
+    }
+    
+    const data = new Float32Array( 4 * this.number );
+
+    for(let i = 0; i < this.size; i++) {
+      for(let j = 0; j < this.size; j++) {
+        const index = i * this.size + j;
+        let randomPixel = pixels[Math.floor(Math.random() * pixels.length)];
+
+        if(Math.random() > 0.9) {
+          randomPixel = {
+            x: 3 * (Math.random() - 0.5),
+            y: 3 * (Math.random() - 0.5),
+          }
+        }
+
+        data[ 4 * index + 0] = randomPixel.x + (Math.random() - 0.5) * 0.01;
+        data[ 4 * index + 1] = randomPixel.y + (Math.random() - 0.5) * 0.01;
+        data[ 4 * index + 2] = 0;
+        data[ 4 * index + 3] = 1;
+
+      }
+    }
+
+    const dataTexture = new THREE.DataTexture(
+      data, 
+      this.size, 
+      this.size, 
+      THREE.RGBAFormat, 
+      THREE.FloatType
+    );
+    dataTexture.needsUpdate = true;
+
+    return dataTexture;
+
   }
 
   setResize() {
@@ -114,8 +205,10 @@ export default class World {
     this.fboPlane = new THREE.PlaneGeometry(2,2,2,2);
     this.fboMaterial = new THREE.ShaderMaterial({
       uniforms: {
-        uInitialPosition: { value: this.dataTexture },
-        uCurrentPosition: { value: this.dataTexture },
+        uInitialPosition: { value: this.textureOne },
+        uInitialPosition1: { value: this.textureTwo },
+        uCurrentPosition: { value: this.textureOne },
+        uProgress: { value: 0 },
         uMousePosition: { value: new THREE.Vector3(0) },
         time: { value: this.time }
       },
@@ -130,7 +223,7 @@ export default class World {
       this.size, this.size,
       {
         minFilter: THREE.NearestFilter,
-        maxilter: THREE.NearestFilter,
+        magFilter: THREE.NearestFilter,
         format: THREE.RGBAFormat,
         type: THREE.FloatType
       }
@@ -140,7 +233,7 @@ export default class World {
       this.size, this.size,
       {
         minFilter: THREE.NearestFilter,
-        maxilter: THREE.NearestFilter,
+        magFilter: THREE.NearestFilter,
         format: THREE.RGBAFormat,
         type: THREE.FloatType
       }
@@ -182,6 +275,9 @@ export default class World {
       },
       vertexShader: vertexShader,
       fragmentShader: fragmentShader,
+      depthWrite: false,
+      depthTest: false, 
+      transparent: true,
     });
 
     this.mesh = new THREE.Points(this.geometry, this.material);
