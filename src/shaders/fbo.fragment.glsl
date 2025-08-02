@@ -1,12 +1,21 @@
 varying vec2 vUv;
 
-uniform sampler2D uTexture;
+uniform sampler2D uInitialPosition;
+uniform sampler2D uCurrentPosition;
+uniform vec3 uMousePosition;
 
 
 void main() {
-  vec4 position = texture2D(uTexture, vUv);
+  vec2 position = texture2D(uCurrentPosition, vUv).xy;
+  vec2 initialPos = texture2D(uInitialPosition, vUv).xy;
 
-  position.xy += normalize(position.xy - vec2(1,1)) * 0.01;
+  vec2 force = initialPos - uMousePosition.xy;
+  float len = length(force);
+  float forceFactor = 1.0 / max(1.0, len * 0.5);
 
-  gl_FragColor = position;
+  vec2 targetPos = initialPos + normalize(force) * forceFactor * 0.1;
+
+  position.xy += (targetPos - position) * 0.1;
+
+  gl_FragColor = vec4(position, 0.0, 1.0);
 }

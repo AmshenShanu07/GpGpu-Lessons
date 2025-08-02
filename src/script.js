@@ -8,8 +8,15 @@ import fboFragmentShader from './shaders/fbo.fragment.glsl';
 
 import texture from '../static/test.jpg';
 
+function lerp(a, b, n) {
+  return (1-n) * a + n *b
+}
+
 export default class World {
+
   constructor(options) {
+    this.size = 32;
+    this.number = this.size * this.size;
     this.canvas = options.canvas;
     this.scene = new THREE.Scene();
 
@@ -28,6 +35,7 @@ export default class World {
     this.time = 0;
 
     this.setupFbo();
+    this.setupRaycast();
     this.addObject();
     this.setResize();
     this.render();
@@ -47,10 +55,39 @@ export default class World {
     this.camera.updateProjectionMatrix();
   }
 
-  setupFbo() {
-    this.size = 32;
-    this.number = this.size * this.size;
+  setupRaycast() {
+    this.ray = new THREE.Raycaster();
+    this.rayPoint = new THREE.Vector2();
 
+    const dummy = new THREE.Mesh(
+      new THREE.SphereGeometry(0.025, 5,5),
+      new THREE.MeshNormalMaterial()
+    )
+
+    const plane = new THREE.Mesh(
+      new THREE.PlaneGeometry(3,3,1,1),
+      new THREE.MeshBasicMaterial()
+    );
+
+    this.scene.add(dummy);
+
+    addEventListener('mousemove', (event) => {
+      this.rayPoint.x = (event.clientX /innerWidth) * 2 - 1;
+      this.rayPoint.y = - (event.clientY /innerHeight) * 2 + 1;
+      this.ray.setFromCamera(this.rayPoint, this.camera);
+
+      const intersect = this.ray.intersectObjects([plane]);
+
+      if(intersect.length > 0) {
+        dummy.position.copy(intersect[0].point);
+        this.fboMaterial.uniforms.uMousePosition.value = intersect[0].point
+      }
+
+    })
+  }
+
+  setupFbo() {
+    
      //Data Texture
     const data = new Float32Array(4 * this.number);
 
@@ -58,8 +95,8 @@ export default class World {
     for(let j = 0; j < this.size; j++) {
       const index = i * this.size + j;
 
-      data[4 * index + 0] = Math.random() * 2 - 1;
-      data[4 * index + 1] = Math.random() * 2 - 1;
+      data[4 * index + 0] = lerp( -0.5, 0.5, j / (this.size - 1));
+      data[4 * index + 1] = lerp( -0.5, 0.5, i / (this.size - 1));
       data[4 * index + 2] = 0;
       data[4 * index + 3] = 1;
 
@@ -77,7 +114,9 @@ export default class World {
     this.fboPlane = new THREE.PlaneGeometry(2,2,2,2);
     this.fboMaterial = new THREE.ShaderMaterial({
       uniforms: {
-        uTexture: { value: this.dataTexture },
+        uInitialPosition: { value: this.dataTexture },
+        uCurrentPosition: { value: this.dataTexture },
+        uMousePosition: { value: new THREE.Vector3(0) },
         time: { value: this.time }
       },
       vertexShader: fboVertexShader,
@@ -166,7 +205,7 @@ export default class World {
     this.renderTarget1 = temp
 
     this.material.uniforms.uTexture.value = this.renderTarget.texture;
-    this.fboMaterial.uniforms.uTexture.value = this.renderTarget1.texture
+    this.fboMaterial.uniforms.uCurrentPosition.value = this.renderTarget1.texture
 
 
     requestAnimationFrame(() => this.render());
