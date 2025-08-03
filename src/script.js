@@ -10,9 +10,11 @@ import t1 from '../static/logo.png';
 import t2 from '../static/super.png';
 import GUI from 'lil-gui';
 
+
 function lerp(a, b, n) {
   return (1-n) * a + n *b
 }
+
 
 const loadImage = path => {
   return new Promise((resolve, reject) => {
@@ -24,17 +26,19 @@ const loadImage = path => {
     img.onerror = (err) => reject(err);
   })
 }
+
+
 export default class World {
 
   constructor(options) {
-    this.size = 124;
+    this.size = 1024;
     this.number = this.size * this.size;
     this.canvas = options.canvas;
     this.scene = new THREE.Scene();
 
     this.width = this.canvas.offsetWidth;
     this.height = this.canvas.offsetHeight;
-
+ 
     this.renderer = new THREE.WebGLRenderer({ alpha: true });
     this.renderer.setSize(this.width, this.height);
     this.renderer.setClearColor(0x222222, 1);
@@ -43,7 +47,7 @@ export default class World {
     this.camera = new THREE.PerspectiveCamera(70, this.width/this.height, 0.001, 10);
     this.camera.position.z = 1;
 
-    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    // this.controls = new OrbitControls(this.camera, this.renderer.domElement);
 
     this.time = 0;
     this.setupDebugger();
@@ -70,6 +74,16 @@ export default class World {
     this.gui.add(this.settings, 'progress', 0, 1, 0.01).onChange(v => {
       this.fboMaterial.uniforms.uProgress.value = v
     })
+
+
+    this.debugPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(1,1),
+      new THREE.MeshBasicMaterial()
+    )
+
+    this.debugPlane.position.set(-1.45,0.8,-1)
+
+    // this.scene.add(this.debugPlane);
   }
 
   async getPixelDataFromImage(url) {
@@ -113,8 +127,8 @@ export default class World {
 
         data[ 4 * index + 0] = randomPixel.x + (Math.random() - 0.5) * 0.01;
         data[ 4 * index + 1] = randomPixel.y + (Math.random() - 0.5) * 0.01;
-        data[ 4 * index + 2] = 0;
-        data[ 4 * index + 3] = 1;
+        data[ 4 * index + 2] = (Math.random() - 0.5) * 0.01;
+        data[ 4 * index + 3] = (Math.random() - 0.5) * 0.01;
 
       }
     }
@@ -210,7 +224,7 @@ export default class World {
         uCurrentPosition: { value: this.textureOne },
         uProgress: { value: 0 },
         uMousePosition: { value: new THREE.Vector3(0) },
-        time: { value: this.time }
+        uTime: { value: 0 }
       },
       vertexShader: fboVertexShader,
       fragmentShader: fboFragmentShader
@@ -302,6 +316,10 @@ export default class World {
 
     this.material.uniforms.uTexture.value = this.renderTarget.texture;
     this.fboMaterial.uniforms.uCurrentPosition.value = this.renderTarget1.texture
+    this.fboMaterial.uniforms.uTime.value = this.time;
+
+    this.debugPlane.material.map = this.renderTarget1.texture;
+    this.debugPlane.material.needsUpdate = true;
 
 
     requestAnimationFrame(() => this.render());
