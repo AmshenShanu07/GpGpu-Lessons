@@ -38,6 +38,16 @@ void main() {
     velocity += direction * (1.0 - mouseDistance/maxDistance) * 0.001;
   }
 
+
+  float lifespan = 10.0;
+  float age = mod(uTime + lifespan * offset, lifespan);
+
+  if(age < 0.1) {
+    velocity = vec2(0.0, 0.001);
+    position.xy = finalInitialPos;
+
+  }
+
   
   position.xy += velocity;
 
