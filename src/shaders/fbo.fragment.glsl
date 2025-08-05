@@ -13,29 +13,29 @@ float rand(vec2 co){
 
 void main() {
   float offset = rand(vUv);
-  vec2 position = texture2D(uCurrentPosition, vUv).xy;
-  vec2 initialPos = texture2D(uInitialPosition, vUv).xy;
-  vec2 initialPos1 = texture2D(uInitialPosition1, vUv).xy;
+  vec3 position = texture2D(uCurrentPosition, vUv).xyz;
+  vec3 initialPos = texture2D(uInitialPosition, vUv).xyz;
+  vec3 initialPos1 = texture2D(uInitialPosition1, vUv).xyz;
 
   vec2 velocity = texture2D(uCurrentPosition, vUv).zw;
   velocity *= 0.98; //friction
 
-  vec2 finalInitialPos = mix(initialPos, initialPos1, uProgress);
+  vec3 finalInitialPos = mix(initialPos, initialPos1, uProgress);
 
   //particle attraction
-  vec2 direction = normalize(finalInitialPos - position);
+  vec3 direction = normalize(finalInitialPos - position);
   float dist = length(finalInitialPos - position);
 
   if( dist > 0.01) {
-    velocity += direction * 0.0001;
+    position += direction * 0.001;
   }
 
-  //mouse repel
-  float mouseDistance = distance(position, uMousePosition.xy);
+  // //mouse repel
+  float mouseDistance = distance(position, uMousePosition);
   float maxDistance = 0.1;
   if( mouseDistance < maxDistance) {
-    vec2 direction = normalize(position - uMousePosition.xy);
-    velocity += direction * (1.0 - mouseDistance/maxDistance) * 0.001;
+    vec3 direction = normalize(position - uMousePosition);
+    position += direction * (1.0 - mouseDistance/maxDistance) * 0.01;
   }
 
 
@@ -43,13 +43,13 @@ void main() {
   float age = mod(uTime + lifespan * offset, lifespan);
 
   if(age < 0.1) {
-    velocity = vec2(0.0, 0.001);
-    position.xy = finalInitialPos;
+    // velocity = vec2(0.0, 0.001);
+    position = finalInitialPos;
 
   }
 
   
-  position.xy += velocity;
+  // position.xy += velocity;
 
-  gl_FragColor = vec4(position, velocity);
+  gl_FragColor = vec4(position, 1.0);
 }

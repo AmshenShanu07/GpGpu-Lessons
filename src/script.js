@@ -45,17 +45,19 @@ export default class World {
     this.canvas.appendChild(this.renderer.domElement);
 
     this.camera = new THREE.PerspectiveCamera(70, this.width/this.height, 0.001, 10);
-    this.camera.position.z = 1;
+    this.camera.position.z = 1.5;
 
-    // this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
 
     this.time = 0;
     this.setupDebugger();
     Promise.all(
       [this.getPixelDataFromImage(t1), this.getPixelDataFromImage(t2)]
     ).then((data) => {
-      this.textureOne = data[0];
-      this.textureTwo = data[1];
+      // this.textureOne = data[0];
+      // this.textureTwo = data[1];
+      this.textureOne = this.getPixelDataFromSphere();
+      this.textureTwo = this.getPixelDataFromSphere();
 
       this.setupFbo();  
       this.setupRaycast();
@@ -84,6 +86,39 @@ export default class World {
     this.debugPlane.position.set(-1.45,0.8,-1)
 
     // this.scene.add(this.debugPlane);
+  }
+
+  getPixelDataFromSphere(){
+    const data = new Float32Array( 4 * this.number);
+
+    for(let i = 0; i < this.size; i ++) {
+      for(let j = 0; j < this.size; j ++) {
+        const index = i * this.size +j;
+        let theta = Math.random() * Math.PI * 2;
+        let phi = Math.acos(Math.random() * 2 -1);
+
+        let x = Math.sin(phi) * Math.cos(theta);
+        let y = Math.sin(phi) * Math.sin(theta);
+        let z = Math.cos(phi);
+
+        data[4 * index + 0] = x;
+        data[4 * index + 1] = y;
+        data[4 * index + 2] = z;
+        data[4 * index + 3] = (Math.random() - 0.5) * 0.01;
+
+      }
+    }
+
+    const dataTexture = new THREE.DataTexture(
+      data, 
+      this.size, 
+      this.size,
+      THREE.RGBAFormat, 
+      THREE.FloatType
+    )
+    dataTexture.needsUpdate = true;
+
+    return dataTexture
   }
 
   async getPixelDataFromImage(url) {
@@ -170,7 +205,7 @@ export default class World {
     )
 
     const plane = new THREE.Mesh(
-      new THREE.PlaneGeometry(3,3,1,1),
+      new THREE.SphereGeometry(1,30, 30),
       new THREE.MeshBasicMaterial()
     );
 
