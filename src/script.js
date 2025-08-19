@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader, MeshSurfaceSampler, OrbitControls } from 'three/examples/jsm/Addons.js';
 
 import vertexShader from './shaders/vertex.glsl';
+import instanceVertexShader from './shaders/instanceVertex.glsl';
 import fragmentShader from './shaders/fragment.glsl';
 import fboVertexShader from './shaders/fbo.vertex.glsl';
 import fboFragmentPositionShader from './shaders/fbo.fragment.glsl';
@@ -35,7 +36,7 @@ const loadImage = path => {
 export default class World {
 
   constructor(options) {
-    this.size = 1024;
+    this.size = 126;
     this.number = this.size * this.size;
     this.canvas = options.canvas;
     this.scene = new THREE.Scene();
@@ -425,17 +426,40 @@ export default class World {
       uniforms: {
         time: { value: 0 },
         // uTexture: { value: new THREE.TextureLoader().load(texture) }
+        uVelocity: { value: null },
         uTexture: { value: this.dataTexture }
       },
-      vertexShader: vertexShader,
+      vertexShader: instanceVertexShader,
       fragmentShader: fragmentShader,
-      depthWrite: false,
-      depthTest: false, 
-      transparent: true,
+      // depthWrite: false,
+      // depthTest: false, 
+      // transparent: true,
     });
 
-    this.mesh = new THREE.Points(this.geometry, this.material);
+    this.instanceGeometry = new THREE.BoxGeometry(0.01, 0.01, 0.01);
+
+    this.mesh = new THREE.InstancedMesh(
+      this.instanceGeometry,
+      this.material,
+      this.number
+    );
+
+    const instanceUv = new Float32Array(this.number * 2);
+
+    for(let i = 0; i < this.size; i++ ) {
+      for(let j = 0; j < this.size; j++ ) {
+        const index = i * this.size + j;
+        instanceUv[ 2 * index + 0] = j / (this.size - 1);
+        instanceUv[ 2 * index + 1] = i / (this.size - 1);
+      }
+    } 
+
+    this.mesh.geometry.setAttribute('uvRef', new THREE.InstancedBufferAttribute(instanceUv, 2))
+
+
+    // this.mesh = new THREE.Points(this.geometry, this.material);
     // this.mesh = new THREE.Mesh(this.geometry, this.material);
+
     this.scene.add(this.mesh);
   }
 
@@ -449,6 +473,7 @@ export default class World {
     this.gpgpu.compute()
 
     this.material.uniforms.uTexture.value = this.gpgpu.getCurrentRenderTarget(this.positionVar).texture;
+    this.material.uniforms.uVelocity.value = this.gpgpu.getCurrentRenderTarget(this.velocityVar).texture;
 
     this.positionUniform.uTime.value = this.time;
     // this.velocityUniform.uTime.value = this.time;
