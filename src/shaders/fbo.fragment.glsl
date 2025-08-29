@@ -1,7 +1,5 @@
 // varying vec2 vUv;
 
-uniform sampler2D uInitialPosition;
-// uniform sampler2D uInitialPosition1;
 // uniform sampler2D uCurrentPosition;
 uniform vec3 uMousePosition;
 uniform float uProgress;
@@ -16,6 +14,13 @@ void main() {
   float offset = rand(vUv);
   vec3 position = texture2D(uCurrentPosition, vUv).xyz;
   vec3 velocity = texture2D(uCurrentVelocity, vUv).xyz;
+
+  float lifespan = 10.0;
+  float age = mod(uTime + lifespan * offset, lifespan);
+
+  if(age < 0.5) {
+    velocity = vec3(0.001, 0.001, 0.001);
+  }
 
   position += velocity;
 
